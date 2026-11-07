@@ -1,0 +1,184 @@
+<!doctype html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="color-scheme" content="light dark">
+<title>Segnapunti Schiaffino</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap">
+<style>
+/* Layout: una colonna da telefono. Setup partita, poi tabellone con cronometro e due tasti gol grandi. */
+:root{
+  --bg:#eef0f2; --panel:#ffffff; --fg:#14181d; --muted:#5d6670; --line:#d5dae0;
+  --accent:#c8102e; --on-accent:#ffffff; --good:#1e7a46;
+  --f-display:"Barlow Condensed","Arial Narrow",sans-serif;
+  --f-body:"Barlow",system-ui,-apple-system,"Segoe UI",sans-serif;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0f1317; --panel:#1a2026; --fg:#eceff2; --muted:#9aa4ae; --line:#2c353d;
+  --accent:#ff4d62; --on-accent:#14181d; --good:#4fcf86; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0f1317; --panel:#1a2026; --fg:#eceff2; --muted:#9aa4ae; --line:#2c353d;
+  --accent:#ff4d62; --on-accent:#14181d; --good:#4fcf86; color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font-family:var(--f-body);font-size:16px;
+  padding-block:16px 32px;padding-left:max(16px,env(safe-area-inset-left,0px));
+  padding-right:max(16px,env(safe-area-inset-right,0px));-webkit-tap-highlight-color:transparent}
+main{max-width:520px;margin:0 auto;display:flex;flex-direction:column;gap:16px}
+h1{font:700 1.5rem/1 var(--f-display);letter-spacing:.06em;text-transform:uppercase;margin:0}
+h2{font:600 .85rem/1 var(--f-body);letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin:0}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px;display:flex;flex-direction:column;gap:12px}
+label,.lab{font-size:.85rem;font-weight:600;color:var(--muted)}
+input[type=text]{width:100%;font:500 1.1rem var(--f-body);padding:12px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--fg)}
+.seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:8px}
+.seg button{font:600 1rem var(--f-body);padding:14px 8px;border-radius:8px;border:2px solid var(--line);background:var(--bg);color:var(--fg);cursor:pointer;min-height:48px}
+.seg button[aria-pressed=true]{border-color:var(--accent);background:var(--accent);color:var(--on-accent)}
+.btn{font:700 1.1rem var(--f-body);padding:16px;border-radius:10px;border:2px solid var(--accent);background:var(--accent);color:var(--on-accent);cursor:pointer;min-height:54px;width:100%}
+.btn.ghost{background:transparent;color:var(--fg);border-color:var(--line)}
+.btn.small{font-size:.95rem;padding:10px;min-height:44px}
+button:focus-visible,input:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.clock{display:flex;flex-direction:column;align-items:center;gap:10px}
+.time{font:700 5rem/1 var(--f-display);font-variant-numeric:tabular-nums;letter-spacing:.02em}
+.meta{color:var(--muted);font-size:.95rem;text-align:center}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:8px;width:100%}
+.score{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.tile{font:inherit;color:var(--fg);background:var(--panel);border:2px solid var(--line);border-radius:12px;padding:14px 8px 18px;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:6px;min-width:0;user-select:none;-webkit-user-select:none;touch-action:manipulation}
+.tile.us{border-color:var(--accent)}
+.tile:active{transform:scale(.98)}
+.tile .nm{font:600 1rem var(--f-body);text-align:center;overflow-wrap:anywhere}
+.tile .tag{font-size:.75rem;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.tile .n{font:700 7rem/1 var(--f-display);font-variant-numeric:tabular-nums}
+.tile .plus{font:600 .9rem var(--f-body);color:var(--accent)}
+.log{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px;max-height:220px;overflow-y:auto}
+.log li{display:flex;gap:12px;font-variant-numeric:tabular-nums;font-size:.95rem}
+.log .m{color:var(--muted);min-width:3.2em}
+.done{display:flex;flex-direction:column;gap:8px;padding-top:12px;border-top:1px solid var(--line)}
+.done:first-of-type{border-top:0;padding-top:0}
+.done b{font:700 1.6rem/1 var(--f-display);letter-spacing:.03em}
+.toast{color:var(--good);font-weight:600;min-height:1.2em;font-size:.9rem}
+@media (max-width:380px){.tile .n{font-size:5.5rem}.time{font-size:4.2rem}}
+@media (prefers-reduced-motion:reduce){.tile:active{transform:none}}
+</style>
+
+<main id="app"></main>
+
+<script>
+var KEY="segnapunti-schiaffino-v1";
+var S={matches:[],cur:null,draft:{color:"Bianco",opp:"",home:true}};
+var ORD=["1ª","2ª","3ª","4ª","5ª","6ª","7ª","8ª"];
+var tickId=null,wake=null,toast="";
+
+function load(){try{var r=localStorage.getItem(KEY);if(r){var d=JSON.parse(r);if(d&&d.matches){S=d}}}catch(e){}}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+function el(h){var t=document.createElement("template");t.innerHTML=h.trim();return t.content.firstChild}
+function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
+function elapsed(m){return m.ms+(m.run?Date.now()-m.run:0)}
+function fmt(ms){var s=Math.floor(ms/1000);return String(Math.floor(s/60)).padStart(2,"0")+":"+String(s%60).padStart(2,"0")}
+function usName(m){return "Schiaffino "+m.color}
+function oppName(m){return m.opp||"Avversari"}
+function ord(i){return (ORD[i]||(i+1)+"ª")+" partita"}
+function res(m){return m.home?usName(m)+" - "+oppName(m)+" "+m.s[0]+" - "+m.s[1]:oppName(m)+" - "+usName(m)+" "+m.s[1]+" - "+m.s[0]}
+function line(m,i){return ord(i)+": "+res(m)}
+
+function render(){
+  var app=document.getElementById("app");app.innerHTML="";
+  app.appendChild(el('<h1>Segnapunti Schiaffino</h1>'));
+  if(S.cur){renderMatch(app)}else{renderSetup(app)}
+  if(S.matches.length)renderDone(app);
+  if(S.cur&&S.cur.run){startTick()}else{stopTick()}
+}
+
+function renderSetup(app){
+  var d=S.draft;
+  var p=el('<section class="panel"><h2>Nuova partita</h2>'+
+    '<div><div class="lab">La nostra squadra</div><div class="seg" id="col"></div></div>'+
+    '<div><label for="opp">Squadra avversaria</label><input id="opp" type="text" autocomplete="off" placeholder="Nome avversari" value="'+esc(d.opp)+'"></div>'+
+    '<div><div class="lab">Dove si gioca</div><div class="seg" id="hm"></div></div>'+
+    '<button class="btn" id="go">Inizia partita</button></section>');
+  app.appendChild(p);
+  ["Bianco","Nero","Rosso"].forEach(function(c){
+    var b=el('<button type="button" aria-pressed="'+(d.color===c)+'">'+c+'</button>');
+    b.onclick=function(){d.color=c;save();render()};p.querySelector("#col").appendChild(b)});
+  [[true,"In casa"],[false,"Fuori"]].forEach(function(o){
+    var b=el('<button type="button" aria-pressed="'+(d.home===o[0])+'">'+o[1]+'</button>');
+    b.onclick=function(){d.home=o[0];save();render()};p.querySelector("#hm").appendChild(b)});
+  p.querySelector("#opp").oninput=function(e){d.opp=e.target.value;save()};
+  p.querySelector("#opp").onchange=function(e){d.opp=e.target.value;save()};
+  p.querySelector("#go").onclick=function(){
+    d.opp=p.querySelector("#opp").value;
+    S.cur={color:d.color,opp:d.opp.trim(),home:d.home,s:[0,0],ev:[],ms:0,run:null};
+    save();render();getWake()};
+}
+
+function renderMatch(app){
+  var m=S.cur,idx=S.matches.length;
+  var left=m.home?0:1,right=m.home?1:0;
+  var names=[usName(m),oppName(m)];
+  var c=el('<section class="panel clock"><h2>'+ord(idx)+' · '+(m.home?"In casa":"Fuori casa")+'</h2>'+
+    '<div class="time" id="time" role="timer">'+fmt(elapsed(m))+'</div>'+
+    '<div class="row"><button class="btn" id="pp">'+(m.run?"Pausa":(m.ms?"Riprendi":"Avvia"))+'</button>'+
+    '<button class="btn ghost" id="rs">Azzera tempo</button></div></section>');
+  app.appendChild(c);
+  var sc=el('<section class="score"></section>');
+  [left,right].forEach(function(i){
+    var t=el('<button type="button" class="tile '+(i===0?"us":"")+'" aria-label="Gol '+esc(names[i])+'">'+
+      '<span class="tag">'+(i===left?(m.home?"Casa":"Ospiti"):(m.home?"Ospiti":"Casa"))+'</span>'+
+      '<span class="nm">'+esc(names[i])+'</span><span class="n">'+m.s[i]+'</span><span class="plus">Tocca per +1</span></button>');
+    t.onclick=function(){goal(i)};sc.appendChild(t)});
+  app.appendChild(sc);
+  var ctl=el('<div class="row"><button class="btn ghost small" id="undo">Annulla ultimo gol</button>'+
+    '<button class="btn ghost small" id="fin">Chiudi partita</button></div>');
+  app.appendChild(ctl);
+  var lg=el('<section class="panel"><h2>Gol</h2><ul class="log" id="log"></ul></section>');
+  var ul=lg.querySelector("#log");
+  if(!m.ev.length){ul.appendChild(el('<li><span class="m">—</span><span>Nessun gol ancora.</span></li>'))}
+  m.ev.slice().reverse().forEach(function(e){
+    ul.appendChild(el('<li><span class="m">'+(e.t!=null?(function(){var s=Math.floor(e.t/1000);return Math.floor(s/60)+":"+String(s%60).padStart(2,"0")})():e.min+"'")+'</span><span>'+esc(names[e.side])+' · '+e.a+' - '+e.b+'</span></li>'))});
+  app.appendChild(lg);
+  c.querySelector("#pp").onclick=function(){
+    if(m.run){m.ms+=Date.now()-m.run;m.run=null}else{m.run=Date.now();getWake()}save();render()};
+  c.querySelector("#rs").onclick=function(){
+    if(this.dataset.sure){m.ms=0;m.run=null;save();render()}else{this.dataset.sure=1;this.textContent="Conferma azzera"}};
+  ctl.querySelector("#undo").onclick=function(){
+    var e=m.ev.pop();if(e){m.s[e.side]--;save();render()}};
+  ctl.querySelector("#fin").onclick=function(){
+    if(this.dataset.sure){
+      if(m.run){m.ms+=Date.now()-m.run;m.run=null}
+      S.matches.push(m);S.cur=null;save();render();releaseWake()}
+    else{this.dataset.sure=1;this.textContent="Conferma chiusura"}};
+}
+
+function goal(i){
+  var m=S.cur;m.s[i]++;
+  m.ev.push({side:i,t:elapsed(m),a:m.s[0],b:m.s[1]});
+  save();render();
+  if(navigator.vibrate){try{navigator.vibrate(30)}catch(e){}}
+}
+
+function renderDone(app){
+  var p=el('<section class="panel"><h2>Partite di oggi</h2></section>');
+  S.matches.forEach(function(m,i){
+    var d=el('<div class="done"><span class="lab">'+ord(i)+' · '+(m.home?"In casa":"Fuori casa")+' · '+fmt(m.ms)+'</span>'+
+      '<b>'+esc(res(m))+'</b></div>');
+    p.appendChild(d)});
+  var cp=el('<button class="btn ghost small" id="cp">Copia riepilogo</button>');
+  var ts=el('<div class="toast" id="ts" aria-live="polite">'+esc(toast)+'</div>');
+  cp.onclick=function(){
+    var txt=S.matches.map(line).join("\n");
+    var ok=function(){toast="Riepilogo copiato.";document.getElementById("ts").textContent=toast};
+    var fail=function(){toast="";var ta=document.createElement("textarea");ta.value=txt;ta.style.cssText="width:100%;height:120px";
+      p.appendChild(ta);ta.focus();ta.select();document.getElementById("ts").textContent="Seleziona il testo e copialo."};
+    try{navigator.clipboard.writeText(txt).then(ok,fail)}catch(e){fail()}};
+  var cl=el('<button class="btn ghost small" id="cl">Cancella le partite di oggi</button>');
+  cl.onclick=function(){
+    if(this.dataset.sure){S.matches=[];toast="";save();render()}else{this.dataset.sure=1;this.textContent="Conferma: cancella tutto"}};
+  p.appendChild(cp);p.appendChild(ts);p.appendChild(cl);
+  app.appendChild(p);
+}
+
+function startTick(){stopTick();tickId=setInterval(function(){
+  var t=document.getElementById("time");if(t&&S.cur)t.textContent=fmt(elapsed(S.cur))},250)}
+function stopTick(){if(tickId){clearInterval(tickId);tickId=null}}
+function getWake(){try{if(navigator.wakeLock&&!wake){navigator.wakeLock.request("screen").then(function(w){wake=w;w.addEventListener("release",function(){wake=null})},function(){})}}catch(e){}}
+function releaseWake(){try{if(wake){wake.release();wake=null}}catch(e){}}
+document.addEventListener("visibilitychange",function(){if(!document.hidden&&S.cur)getWake()});
+
+load();render();
+</script>
+</html>
