@@ -118,7 +118,7 @@ function renderMatch(app){
   var sc=el('<section class="score"></section>');
   [left,right].forEach(function(i){
     var t=el('<button type="button" class="tile '+(i===0?"us":"")+'" aria-label="Gol '+esc(names[i])+'">'+
-      '<span class="tag">'+(i===left?(m.home?"Casa":"Ospiti"):(m.home?"Ospiti":"Casa"))+'</span>'+
+      '<span class="tag">'+(i===left?"Casa":"Ospiti")+'</span>'+
       '<span class="nm">'+esc(names[i])+'</span><span class="n">'+m.s[i]+'</span><span class="plus">Tocca per +1</span></button>');
     t.onclick=function(){goal(i)};sc.appendChild(t)});
   app.appendChild(sc);
